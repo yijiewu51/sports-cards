@@ -502,7 +502,7 @@ async function submitEditCard() {
 
 // ==================== TABLE LOGIC ====================
 function isSold(c) { return c.status === '已售出' || c.sold_price != null; }
-function getBreakeven(c) { return c.source === 'eBay' && c.cost_cny ? c.cost_cny / 0.935 : null; }
+function getBreakeven(c) { return (c.source === 'eBay' || c.source === '卡展') && c.cost_cny ? c.cost_cny / 0.935 : null; }
 function getProfit(c) { return c.sold_price != null && c.cost_cny != null ? c.sold_price - c.cost_cny : null; }
 function getProfitRate(c) { const p = getProfit(c); return p != null && c.cost_cny ? p / c.cost_cny : null; }
 
