@@ -148,6 +148,13 @@ tr.row-sold .edit-btn { opacity: .4; }
     <option value="sign">签名</option>
     <option value="mat">物料(球衣)</option>
   </select>
+  <select id="filterNote" onchange="renderTable()">
+    <option value="">全部备注</option>
+    <option value="咸鱼">咸鱼</option>
+    <option value="挂咸鱼">挂咸鱼</option>
+    <option value="送代拍">送代拍</option>
+    <option value="亏损">亏损</option>
+  </select>
 </div>
 
 <div class="table-wrap">
@@ -516,6 +523,8 @@ function getFiltered() {
     if (special === 'rc' && !c.rc) return false;
     if (special === 'sign' && !c.sign) return false;
     if (special === 'mat' && !c.mat) return false;
+    const noteF = document.getElementById('filterNote').value;
+    if (noteF && !(c.note || '').includes(noteF)) return false;
     if (search) {
       const hay = [c.id,c.player,c.series,c.year,c.number,c.buyer,c.source,c.note].join(' ').toLowerCase();
       if (!hay.includes(search)) return false;
