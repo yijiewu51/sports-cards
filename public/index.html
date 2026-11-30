@@ -772,7 +772,7 @@ function updateStats(filtered) {
     {label:'持仓成本', value: fmtMoney(heldCost), sub: '未售出卡片总成本'},
     {label:'卖出成本', value: fmtMoney(soldCost), sub: '已售卡片购入成本'},
     {label:'卖出收入', value: fmtMoney(soldRevenue), sub: '已售卡片成交总额'},
-    {label:'已实现利润', value: fmtMoney(totalProfit), sub: '收入 - 成本', cls: totalProfit >= 0 ? 'profit-pos' : 'profit-neg'},
+    {label:'已实现利润', value: fmtMoney(totalProfit), sub: (soldCost ? (totalProfit/soldCost*100).toFixed(1)+'% 利润率' : '收入 - 成本'), cls: totalProfit >= 0 ? 'profit-pos' : 'profit-neg'},
     {label:'香香 / 小桃子', value: all.filter(c=>c.buyer==='香香').length + ' / ' + all.filter(c=>c.buyer==='小桃子').length,
      sub: fmtMoney(all.filter(c=>c.buyer==='香香').reduce((s,c)=>s+(c.cost_cny||0),0)) + ' / ' + fmtMoney(all.filter(c=>c.buyer==='小桃子').reduce((s,c)=>s+(c.cost_cny||0),0))},
   ];
