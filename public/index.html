@@ -503,8 +503,16 @@ async function submitEditCard() {
 // ==================== TABLE LOGIC ====================
 function isSold(c) { return c.status === '已售出' || c.sold_price != null; }
 function getBreakeven(c) { return (c.source === 'eBay' || c.source === '卡展') && c.cost_cny ? c.cost_cny / 0.935 : null; }
-function getProfit(c) { return c.sold_price != null && c.cost_cny != null ? c.sold_price - c.cost_cny : null; }
-function getProfitRate(c) { const p = getProfit(c); return p != null && c.cost_cny ? p / c.cost_cny : null; }
+function getProfit(c) {
+  if (c.sold_price == null) return null;
+  const base = getBreakeven(c) ?? c.cost_cny;
+  return base != null ? c.sold_price - base : null;
+}
+function getProfitRate(c) {
+  const p = getProfit(c);
+  const base = getBreakeven(c) ?? c.cost_cny;
+  return p != null && base ? p / base : null;
+}
 
 function getFiltered() {
   const search = document.getElementById('searchInput').value.toLowerCase();
@@ -763,7 +771,7 @@ function updateStats(filtered) {
   const held = all.filter(c => !isSold(c));
   const sold = all.filter(c => isSold(c));
   const heldCost = held.reduce((s,c) => s + (c.cost_cny || 0), 0);
-  const soldCost = sold.reduce((s,c) => s + (c.cost_cny || 0), 0);
+  const soldCost = sold.reduce((s,c) => s + (getBreakeven(c) ?? c.cost_cny ?? 0), 0);
   const soldRevenue = sold.reduce((s,c) => s + (c.sold_price || 0), 0);
   const totalProfit = soldRevenue - soldCost;
 
@@ -802,8 +810,9 @@ function renderSettlePage() {
   let xxOwed = 0, xtzOwed = 0; // unsettled amounts owed to each
 
   sold.forEach(c => {
-    totalCost += (c.cost_cny || 0);
-    const profit = (c.sold_price || 0) - (c.cost_cny || 0);
+    const base = getBreakeven(c) ?? c.cost_cny ?? 0;
+    totalCost += base;
+    const profit = (c.sold_price || 0) - base;
     totalProfit += profit;
     if (c.settled) {
       settledProfit += profit;
@@ -842,7 +851,8 @@ function renderSettlePage() {
   const tbody = document.getElementById('settleBody');
   tbody.innerHTML = '';
   sold.forEach(c => {
-    const profit = (c.sold_price || 0) - (c.cost_cny || 0);
+    const base = getBreakeven(c) ?? c.cost_cny ?? 0;
+    const profit = (c.sold_price || 0) - base;
     const halfProfit = profit / 2;
     let buyerRecov = 0, xxShare = 0, xtzShare = 0;
     if (c.buyer === '香香') {
@@ -904,7 +914,7 @@ function renderSettlePage() {
       fmtCost(c, 'cost_cny', c.cost_cny),
       fmtMoney(c.sold_price),
       fmtMoney(profit),
-      c.cost_cny ? (profit / c.cost_cny * 100).toFixed(1) + '%' : '-',
+      base ? (profit / base * 100).toFixed(1) + '%' : '-',
       fmtMoney(buyerRecov),
       fmtMoney(xxShare),
       fmtMoney(xtzShare),
