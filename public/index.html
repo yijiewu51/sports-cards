@@ -806,6 +806,16 @@ function switchTab(tab) {
   else renderTable();
 }
 
+// 结算利润：eBay/卡展用实收(sold*0.935)-成本，卡淘用sold-成本
+function getSettleProfit(c) {
+  if (c.sold_price == null) return 0;
+  const net = (c.source === 'eBay' || c.source === '卡展') ? c.sold_price * 0.935 : c.sold_price;
+  return net - (c.cost_cny || 0);
+}
+function getSettleNet(c) {
+  return (c.source === 'eBay' || c.source === '卡展') ? (c.sold_price || 0) * 0.935 : (c.sold_price || 0);
+}
+
 // ==================== SETTLEMENT PAGE ====================
 function updateBatchBtn() {
   const checked = document.querySelectorAll('.settle-select:checked');
@@ -837,9 +847,8 @@ function renderSettlePage() {
   let xxOwed = 0, xtzOwed = 0; // unsettled amounts owed to each
 
   sold.forEach(c => {
-    const base = getBreakeven(c) ?? c.cost_cny ?? 0;
-    totalCost += base;
-    const profit = (c.sold_price || 0) - base;
+    totalCost += (c.cost_cny || 0);
+    const profit = getSettleProfit(c);
     totalProfit += profit;
     if (c.settled) {
       settledProfit += profit;
@@ -848,10 +857,10 @@ function renderSettlePage() {
       // Buyer gets back cost, profit split 50/50
       const halfProfit = profit / 2;
       if (c.buyer === '香香') {
-        xxOwed += c.cost_cny + halfProfit;   // 香香 gets back cost + half profit
-        xtzOwed += halfProfit;               // 小桃子 gets half profit
+        xxOwed += (c.cost_cny || 0) + halfProfit;
+        xtzOwed += halfProfit;
       } else if (c.buyer === '小桃子') {
-        xtzOwed += c.cost_cny + halfProfit;
+        xtzOwed += (c.cost_cny || 0) + halfProfit;
         xxOwed += halfProfit;
       } else {
         // No buyer assigned - split everything 50/50
@@ -878,8 +887,8 @@ function renderSettlePage() {
   const tbody = document.getElementById('settleBody');
   tbody.innerHTML = '';
   sold.forEach(c => {
-    const base = getBreakeven(c) ?? c.cost_cny ?? 0;
-    const profit = (c.sold_price || 0) - base;
+    const net = getSettleNet(c);
+    const profit = getSettleProfit(c);
     const halfProfit = profit / 2;
     let buyerRecov = 0, xxShare = 0, xtzShare = 0;
     if (c.buyer === '香香') {
@@ -892,8 +901,8 @@ function renderSettlePage() {
       xtzShare = halfProfit;
     } else {
       buyerRecov = 0;
-      xxShare = (c.sold_price || 0) / 2;
-      xtzShare = (c.sold_price || 0) / 2;
+      xxShare = net / 2;
+      xtzShare = net / 2;
     }
 
     const tr = document.createElement('tr');
@@ -926,8 +935,10 @@ function renderSettlePage() {
       btn.onclick = () => {
         const buyer = c.buyer || '未分配';
         const other = buyer === '香香' ? '小桃子' : '香香';
+        const isEbay = c.source === 'eBay' || c.source === '卡展';
         let msg = `【${c.player}】结算明细：\n\n`;
         msg += `成交价：${fmtMoney(c.sold_price)}\n`;
+        if (isEbay) msg += `实收（×0.935）：${fmtMoney(net)}\n`;
         msg += `成本：${fmtMoney(c.cost_cny)}\n`;
         msg += `利润：${fmtMoney(profit)}\n\n`;
         msg += `💰 分配方式：\n`;
@@ -953,7 +964,7 @@ function renderSettlePage() {
       fmtCost(c, 'cost_cny', c.cost_cny),
       fmtMoney(c.sold_price),
       fmtMoney(profit),
-      base ? (profit / base * 100).toFixed(1) + '%' : '-',
+      c.cost_cny ? (profit / c.cost_cny * 100).toFixed(1) + '%' : '-',
       fmtMoney(buyerRecov),
       fmtMoney(xxShare),
       fmtMoney(xtzShare),
