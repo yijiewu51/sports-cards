@@ -168,9 +168,14 @@ tr.row-sold .edit-btn { opacity: .4; }
 <!-- Settlement Page -->
 <div id="settlePage" style="display:none; padding: 0 32px 32px;">
   <div class="stats-row" id="settleStats"></div>
+  <div style="margin-bottom:12px; display:flex; gap:8px; align-items:center;">
+    <button class="btn btn-primary" id="batchSettleBtn" onclick="batchSettle()" style="display:none;">批量结算</button>
+    <span id="selectedCount" style="color:#94a3b8;font-size:14px;"></span>
+  </div>
   <table>
     <thead>
       <tr>
+        <th style="width:30px;cursor:default;"><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this.checked)"></th>
         <th style="width:50px;cursor:default;"></th>
         <th>ID</th><th>球员</th><th>系列</th><th>购买人</th><th>来源</th>
         <th>成本</th><th>成交价</th><th>利润</th><th>利润率</th>
@@ -802,6 +807,28 @@ function switchTab(tab) {
 }
 
 // ==================== SETTLEMENT PAGE ====================
+function updateBatchBtn() {
+  const checked = document.querySelectorAll('.settle-select:checked');
+  const btn = document.getElementById('batchSettleBtn');
+  const countEl = document.getElementById('selectedCount');
+  btn.style.display = checked.length > 0 ? '' : 'none';
+  countEl.textContent = checked.length > 0 ? `已选 ${checked.length} 张` : '';
+}
+
+function toggleSelectAll(checked) {
+  document.querySelectorAll('.settle-select').forEach(cb => { cb.checked = checked; });
+  updateBatchBtn();
+}
+
+async function batchSettle() {
+  const checked = [...document.querySelectorAll('.settle-select:checked')];
+  if (!checked.length) return;
+  if (!confirm(`确定结算选中的 ${checked.length} 张卡片？`)) return;
+  await Promise.all(checked.map(cb => updateCard(cb.dataset.id, { settled: true })));
+  document.getElementById('selectAll').checked = false;
+  renderSettlePage();
+}
+
 function renderSettlePage() {
   const sold = cards.filter(c => isSold(c));
 
@@ -871,6 +898,18 @@ function renderSettlePage() {
 
     const tr = document.createElement('tr');
     if (c.settled) tr.style.opacity = '0.5';
+
+    // Select checkbox
+    const tdSel = document.createElement('td');
+    if (!c.settled) {
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'settle-select';
+      cb.dataset.id = c.id;
+      cb.onchange = updateBatchBtn;
+      tdSel.appendChild(cb);
+    }
+    tr.appendChild(tdSel);
 
     // Settle button
     const tdCheck = document.createElement('td');
