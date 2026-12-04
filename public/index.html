@@ -876,21 +876,21 @@ async function batchSettle() {
   // Build summary
   const selectedCards = checked.map(cb => cards.find(c => c.id === cb.dataset.id)).filter(Boolean);
   let xxTotal = 0, xtzTotal = 0;
-  let lines = [`批量结算 ${selectedCards.length} 张卡片：\n`];
   selectedCards.forEach(c => {
     const net = getSettleNet(c);
-    const profit = getSettleProfit(c);
-    const half = profit / 2;
-    const isEbay = c.source === 'eBay' || c.source === '卡展';
-    lines.push(`• ${c.player}（${c.buyer || '未分配'}）实收${isEbay ? net.toFixed(2) : (c.sold_price||0).toFixed(2)} 利润${profit.toFixed(2)}`);
+    const half = getSettleProfit(c) / 2;
     if (c.buyer === '香香') { xxTotal += (c.cost_cny||0) + half; xtzTotal += half; }
     else if (c.buyer === '小桃子') { xtzTotal += (c.cost_cny||0) + half; xxTotal += half; }
     else { xxTotal += net/2; xtzTotal += net/2; }
   });
-  lines.push(`\n💰 转账汇总：`);
-  lines.push(`  小桃子需转给香香：¥${xxTotal.toFixed(2)}`);
-  lines.push(`  小桃子自留：¥${xtzTotal.toFixed(2)}`);
-  lines.push(`\n确定结算吗？`);
+  const lines = [
+    `结算 ${selectedCards.length} 张卡片`,
+    ``,
+    `香香应得：¥${xxTotal.toFixed(2)}`,
+    `小桃子应得：¥${xtzTotal.toFixed(2)}`,
+    ``,
+    `确定结算吗？`
+  ];
 
   const ok = await showConfirm('批量结算确认', lines.join('\n'), '确认结算');
   if (!ok) return;
