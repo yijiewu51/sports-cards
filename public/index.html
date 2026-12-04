@@ -875,16 +875,22 @@ async function batchSettle() {
 
   // Build summary
   const selectedCards = checked.map(cb => cards.find(c => c.id === cb.dataset.id)).filter(Boolean);
-  let xxTotal = 0, xtzTotal = 0;
+  let xxTotal = 0, xtzTotal = 0, totalCost = 0, totalNet = 0;
   selectedCards.forEach(c => {
     const net = getSettleNet(c);
     const half = getSettleProfit(c) / 2;
+    totalCost += (c.cost_cny || 0);
+    totalNet += net;
     if (c.buyer === '香香') { xxTotal += (c.cost_cny||0) + half; xtzTotal += half; }
     else if (c.buyer === '小桃子') { xtzTotal += (c.cost_cny||0) + half; xxTotal += half; }
     else { xxTotal += net/2; xtzTotal += net/2; }
   });
   const lines = [
     `结算 ${selectedCards.length} 张卡片`,
+    ``,
+    `总成本：¥${totalCost.toFixed(2)}`,
+    `总实收：¥${totalNet.toFixed(2)}`,
+    `总利润：¥${(totalNet - totalCost).toFixed(2)}`,
     ``,
     `香香应得：¥${xxTotal.toFixed(2)}`,
     `小桃子应得：¥${xtzTotal.toFixed(2)}`,
