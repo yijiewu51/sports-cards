@@ -179,7 +179,7 @@ tr.row-sold .edit-btn { opacity: .4; }
         <th style="width:30px;cursor:default;"><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this.checked)"></th>
         <th style="width:50px;cursor:default;"></th>
         <th>ID</th><th>球员</th><th>系列</th><th>购买人</th><th>来源</th>
-        <th>成本</th><th>成交价</th><th>利润</th><th>利润率</th>
+        <th>成本</th><th>成交价</th><th>实收</th><th>利润</th><th>利润率</th>
         <th>购买人回收</th><th>香香分润</th><th>小桃子分润</th>
         <th>状态</th>
       </tr>
@@ -1023,6 +1023,7 @@ function renderSettlePage() {
       c.source || '-',
       fmtCost(c, 'cost_cny', c.cost_cny),
       fmtMoney(c.sold_price),
+      fmtMoney(net),
       fmtMoney(profit),
       c.cost_cny ? (profit / c.cost_cny * 100).toFixed(1) + '%' : '-',
       fmtMoney(buyerRecov),
