@@ -875,7 +875,7 @@ async function batchSettle() {
 
   // Build summary
   const selectedCards = checked.map(cb => cards.find(c => c.id === cb.dataset.id)).filter(Boolean);
-  let xxTotal = 0, xtzTotal = 0, xxHolds = 0, xtzHolds = 0;
+  let xxTotal = 0, xtzTotal = 0;
   let lines = [`批量结算 ${selectedCards.length} 张卡片：\n`];
   selectedCards.forEach(c => {
     const net = getSettleNet(c);
@@ -883,19 +883,13 @@ async function batchSettle() {
     const half = profit / 2;
     const isEbay = c.source === 'eBay' || c.source === '卡展';
     lines.push(`• ${c.player}（${c.buyer || '未分配'}）实收${isEbay ? net.toFixed(2) : (c.sold_price||0).toFixed(2)} 利润${profit.toFixed(2)}`);
-    // 追踪各自持有的卖出收入
-    if (c.buyer === '香香') { xxTotal += (c.cost_cny||0) + half; xtzTotal += half; xxHolds += net; }
-    else if (c.buyer === '小桃子') { xtzTotal += (c.cost_cny||0) + half; xxTotal += half; xtzHolds += net; }
-    else { xxTotal += net/2; xtzTotal += net/2; xxHolds += net/2; xtzHolds += net/2; }
+    if (c.buyer === '香香') { xxTotal += (c.cost_cny||0) + half; xtzTotal += half; }
+    else if (c.buyer === '小桃子') { xtzTotal += (c.cost_cny||0) + half; xxTotal += half; }
+    else { xxTotal += net/2; xtzTotal += net/2; }
   });
-  // 净转账：各自持有 vs 应得，差额即为转账金额
-  const netXX = xxTotal - xxHolds; // 正 = 小桃子需付给香香；负 = 香香需付给小桃子
   lines.push(`\n💰 转账汇总：`);
-  lines.push(`  香香应得：¥${xxTotal.toFixed(2)}（持有收入 ¥${xxHolds.toFixed(2)}）`);
-  lines.push(`  小桃子应得：¥${xtzTotal.toFixed(2)}（持有收入 ¥${xtzHolds.toFixed(2)}）`);
-  if (netXX > 0) lines.push(`\n→ 小桃子需转给香香：¥${netXX.toFixed(2)}`);
-  else if (netXX < 0) lines.push(`\n→ 香香需转给小桃子：¥${(-netXX).toFixed(2)}`);
-  else lines.push(`\n→ 无需转账，已平衡`);
+  lines.push(`  小桃子需转给香香：¥${xxTotal.toFixed(2)}`);
+  lines.push(`  小桃子自留：¥${xtzTotal.toFixed(2)}`);
   lines.push(`\n确定结算吗？`);
 
   const ok = await showConfirm('批量结算确认', lines.join('\n'), '确认结算');
@@ -910,7 +904,7 @@ function renderSettlePage() {
 
   // Stats
   let totalProfit = 0, totalCost = 0, settledProfit = 0, unsettledProfit = 0;
-  let xxOwed = 0, xtzOwed = 0, xxHolds = 0, xtzHolds = 0;
+  let xxOwed = 0, xtzOwed = 0;
 
   sold.forEach(c => {
     totalCost += (c.cost_cny || 0);
@@ -922,20 +916,16 @@ function renderSettlePage() {
       unsettledProfit += profit;
       // Buyer gets back cost, profit split 50/50
       const halfProfit = profit / 2;
-      const settleNet = getSettleNet(c);
       if (c.buyer === '香香') {
         xxOwed += (c.cost_cny || 0) + halfProfit;
         xtzOwed += halfProfit;
-        xxHolds += settleNet;
       } else if (c.buyer === '小桃子') {
         xtzOwed += (c.cost_cny || 0) + halfProfit;
         xxOwed += halfProfit;
-        xtzHolds += settleNet;
       } else {
+        const settleNet = getSettleNet(c);
         xxOwed += settleNet / 2;
         xtzOwed += settleNet / 2;
-        xxHolds += settleNet / 2;
-        xtzHolds += settleNet / 2;
       }
     }
   });
@@ -947,11 +937,8 @@ function renderSettlePage() {
     {label:'已售总数', value: sold.length, sub: '已结算 ' + settledCount + ' / 未结算 ' + unsettledCount},
     {label:'总利润', value: fmtMoney(totalProfit), sub: '综合利润率 ' + (totalCost ? (totalProfit/totalCost*100).toFixed(1) + '%' : '-'), cls: totalProfit >= 0 ? 'profit-pos' : 'profit-neg'},
     {label:'未结算利润', value: fmtMoney(unsettledProfit), sub: '待分配', cls: unsettledProfit >= 0 ? 'profit-pos' : 'profit-neg'},
-    {label:'香香应得', value: fmtMoney(xxOwed), sub: '持有收入 ' + fmtMoney(xxHolds)},
-    {label:'小桃子应得', value: fmtMoney(xtzOwed), sub: '持有收入 ' + fmtMoney(xtzHolds)},
-    (() => { const n = xxOwed - xxHolds; return n > 0
-      ? {label:'待转账', value: '小桃子 → 香香', sub: fmtMoney(n), cls: 'profit-pos'}
-      : {label:'待转账', value: '香香 → 小桃子', sub: fmtMoney(-n), cls: n < 0 ? 'profit-neg' : ''}; })(),
+    {label:'香香应得', value: fmtMoney(xxOwed), sub: '小桃子需转给香香'},
+    {label:'小桃子应得', value: fmtMoney(xtzOwed), sub: '小桃子自留'},
   ].map(s =>
     '<div class="stat-card"><div class="label">' + s.label + '</div><div class="value ' + (s.cls||'') + '">' + s.value + '</div><div class="sub">' + s.sub + '</div></div>'
   ).join('');
