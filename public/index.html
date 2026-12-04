@@ -190,6 +190,18 @@ tr.row-sold .edit-btn { opacity: .4; }
 
 <div class="footer">eBay回本价 = 成本 / 0.935</div>
 
+<!-- Confirm Dialog -->
+<div class="modal-overlay" id="confirmModal" style="display:none;">
+  <div class="modal" style="white-space:pre-wrap;">
+    <h2 id="confirmTitle"></h2>
+    <div id="confirmMsg" style="font-size:14px;color:#555;line-height:1.7;margin-bottom:20px;max-height:60vh;overflow-y:auto;"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button class="btn btn-cancel" onclick="resolveConfirm(false)">取消</button>
+      <button class="btn btn-primary" onclick="resolveConfirm(true)" id="confirmOkBtn">确认</button>
+    </div>
+  </div>
+</div>
+
 <!-- Add Card Modal -->
 <div class="modal-overlay" id="addModal" style="display:none;" onclick="if(event.target===this)closeAddModal()">
 <div class="modal">
@@ -818,6 +830,20 @@ function getSettleNet(c) {
 }
 
 // ==================== SETTLEMENT PAGE ====================
+// Custom confirm dialog (replaces browser confirm() which may be blocked)
+let _confirmResolve = null;
+function showConfirm(title, msg, okLabel = '确认') {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMsg').textContent = msg;
+  document.getElementById('confirmOkBtn').textContent = okLabel;
+  document.getElementById('confirmModal').style.display = 'flex';
+  return new Promise(resolve => { _confirmResolve = resolve; });
+}
+function resolveConfirm(val) {
+  document.getElementById('confirmModal').style.display = 'none';
+  if (_confirmResolve) { _confirmResolve(val); _confirmResolve = null; }
+}
+
 function updateBatchBtn() {
   const checked = [...document.querySelectorAll('.settle-select:checked')];
   const unsettledChecked = checked.filter(cb => cb.dataset.settled !== 'true');
@@ -836,7 +862,8 @@ function toggleSelectAll(checked) {
 async function batchUnsettle() {
   const checked = [...document.querySelectorAll('.settle-select:checked')].filter(cb => cb.dataset.settled === 'true');
   if (!checked.length) return;
-  if (!confirm(`确定撤销 ${checked.length} 张卡片的结算？`)) return;
+  const ok = await showConfirm('批量撤销确认', `确定撤销 ${checked.length} 张卡片的结算？`);
+  if (!ok) return;
   await Promise.all(checked.map(cb => updateCard(cb.dataset.id, { settled: false })));
   document.getElementById('selectAll').checked = false;
   renderSettlePage();
@@ -867,7 +894,8 @@ async function batchSettle() {
   else if (xtzTotal > xxTotal) lines.push(`\n→ 香香需转给小桃子：¥${(xtzTotal - xxTotal).toFixed(2)}`);
   lines.push(`\n确定结算吗？`);
 
-  if (!confirm(lines.join('\n'))) return;
+  const ok = await showConfirm('批量结算确认', lines.join('\n'), '确认结算');
+  if (!ok) return;
   await Promise.all(checked.map(cb => updateCard(cb.dataset.id, { settled: true })));
   document.getElementById('selectAll').checked = false;
   renderSettlePage();
@@ -959,7 +987,7 @@ function renderSettlePage() {
       const btn = document.createElement('button');
       btn.className = 'edit-btn';
       btn.textContent = '撤销';
-      btn.onclick = () => { if (confirm('确定撤销结算？')) updateCard(c.id, { settled: false }).then(() => renderSettlePage()); };
+      btn.onclick = async () => { if (await showConfirm('撤销结算', `确定撤销【${c.player}】的结算？`)) updateCard(c.id, { settled: false }).then(() => renderSettlePage()); };
       tdCheck.appendChild(btn);
     } else {
       const btn = document.createElement('button');
@@ -980,8 +1008,9 @@ function renderSettlePage() {
         msg += `  ${other} 分润：${fmtMoney(buyer === '香香' ? xtzShare : xxShare)}\n\n`;
         msg += `→ 需转给${other}：${fmtMoney(buyer === '香香' ? xtzShare : xxShare)}\n`;
         msg += `→ ${buyer}自留：${fmtMoney(buyerRecov + (buyer === '香香' ? xxShare : xtzShare))}\n\n`;
-        msg += `确定结算吗？`;
-        if (confirm(msg)) updateCard(c.id, { settled: true }).then(() => renderSettlePage());
+        showConfirm(`结算【${c.player}】`, msg, '确认结算').then(ok => {
+          if (ok) updateCard(c.id, { settled: true }).then(() => renderSettlePage());
+        });
       };
       tdCheck.appendChild(btn);
     }
