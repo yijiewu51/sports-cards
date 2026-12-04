@@ -170,6 +170,7 @@ tr.row-sold .edit-btn { opacity: .4; }
   <div class="stats-row" id="settleStats"></div>
   <div style="margin-bottom:12px; display:flex; gap:8px; align-items:center;">
     <button class="btn btn-primary" id="batchSettleBtn" onclick="batchSettle()" style="display:none;">批量结算</button>
+    <button class="btn btn-cancel" id="batchUnsettleBtn" onclick="batchUnsettle()" style="display:none;">批量撤销</button>
     <span id="selectedCount" style="color:#94a3b8;font-size:14px;"></span>
   </div>
   <table>
@@ -818,10 +819,12 @@ function getSettleNet(c) {
 
 // ==================== SETTLEMENT PAGE ====================
 function updateBatchBtn() {
-  const checked = document.querySelectorAll('.settle-select:checked');
-  const btn = document.getElementById('batchSettleBtn');
+  const checked = [...document.querySelectorAll('.settle-select:checked')];
+  const unsettledChecked = checked.filter(cb => cb.dataset.settled !== 'true');
+  const settledChecked = checked.filter(cb => cb.dataset.settled === 'true');
+  document.getElementById('batchSettleBtn').style.display = unsettledChecked.length > 0 ? '' : 'none';
+  document.getElementById('batchUnsettleBtn').style.display = settledChecked.length > 0 ? '' : 'none';
   const countEl = document.getElementById('selectedCount');
-  btn.style.display = checked.length > 0 ? '' : 'none';
   countEl.textContent = checked.length > 0 ? `已选 ${checked.length} 张` : '';
 }
 
@@ -830,10 +833,41 @@ function toggleSelectAll(checked) {
   updateBatchBtn();
 }
 
+async function batchUnsettle() {
+  const checked = [...document.querySelectorAll('.settle-select:checked')].filter(cb => cb.dataset.settled === 'true');
+  if (!checked.length) return;
+  if (!confirm(`确定撤销 ${checked.length} 张卡片的结算？`)) return;
+  await Promise.all(checked.map(cb => updateCard(cb.dataset.id, { settled: false })));
+  document.getElementById('selectAll').checked = false;
+  renderSettlePage();
+}
+
 async function batchSettle() {
   const checked = [...document.querySelectorAll('.settle-select:checked')];
   if (!checked.length) return;
-  if (!confirm(`确定结算选中的 ${checked.length} 张卡片？`)) return;
+
+  // Build summary
+  const selectedCards = checked.map(cb => cards.find(c => c.id === cb.dataset.id)).filter(Boolean);
+  let xxTotal = 0, xtzTotal = 0;
+  let lines = [`批量结算 ${selectedCards.length} 张卡片：\n`];
+  selectedCards.forEach(c => {
+    const net = getSettleNet(c);
+    const profit = getSettleProfit(c);
+    const half = profit / 2;
+    const isEbay = c.source === 'eBay' || c.source === '卡展';
+    lines.push(`• ${c.player}（${c.buyer || '未分配'}）实收${isEbay ? net.toFixed(2) : (c.sold_price||0).toFixed(2)} 利润${profit.toFixed(2)}`);
+    if (c.buyer === '香香') { xxTotal += (c.cost_cny||0) + half; xtzTotal += half; }
+    else if (c.buyer === '小桃子') { xtzTotal += (c.cost_cny||0) + half; xxTotal += half; }
+    else { xxTotal += net/2; xtzTotal += net/2; }
+  });
+  lines.push(`\n💰 转账汇总：`);
+  lines.push(`  香香应得：¥${xxTotal.toFixed(2)}`);
+  lines.push(`  小桃子应得：¥${xtzTotal.toFixed(2)}`);
+  if (xxTotal > xtzTotal) lines.push(`\n→ 小桃子需转给香香：¥${(xxTotal - xtzTotal).toFixed(2)}`);
+  else if (xtzTotal > xxTotal) lines.push(`\n→ 香香需转给小桃子：¥${(xtzTotal - xxTotal).toFixed(2)}`);
+  lines.push(`\n确定结算吗？`);
+
+  if (!confirm(lines.join('\n'))) return;
   await Promise.all(checked.map(cb => updateCard(cb.dataset.id, { settled: true })));
   document.getElementById('selectAll').checked = false;
   renderSettlePage();
@@ -910,14 +944,13 @@ function renderSettlePage() {
 
     // Select checkbox
     const tdSel = document.createElement('td');
-    if (!c.settled) {
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.className = 'settle-select';
-      cb.dataset.id = c.id;
-      cb.onchange = updateBatchBtn;
-      tdSel.appendChild(cb);
-    }
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.className = 'settle-select';
+    cb.dataset.id = c.id;
+    cb.dataset.settled = c.settled ? 'true' : 'false';
+    cb.onchange = updateBatchBtn;
+    tdSel.appendChild(cb);
     tr.appendChild(tdSel);
 
     // Settle button
